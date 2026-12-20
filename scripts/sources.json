@@ -1,0 +1,49 @@
+{
+  "categories": [
+    { "id": "growth", "label": "人生成长", "color": "#4f46e5" },
+    { "id": "wealth", "label": "财富思维", "color": "#b45309" },
+    { "id": "personal_finance", "label": "理财实践", "color": "#059669" },
+    { "id": "finance", "label": "金融商业", "color": "#1d4ed8" },
+    { "id": "tech", "label": "科技与AI", "color": "#7c3aed" }
+  ],
+  "default_rsshub_instances": [
+    "https://rsshub.ktachibana.party"
+  ],
+  "x_handles": [
+    { "handle": "naval", "name": "Naval Ravikant", "category": "wealth", "weight": 1.0, "lang": "en" },
+    { "handle": "dotey", "name": "宝玉 (@dotey)", "category": "tech", "weight": 0.95, "lang": "zh" },
+    { "handle": "emollick", "name": "Ethan Mollick", "category": "tech", "weight": 0.95, "lang": "en" },
+    { "handle": "SahilBloom", "name": "Sahil Bloom", "category": "growth", "weight": 0.9, "lang": "en" },
+    { "handle": "paulg", "name": "Paul Graham", "category": "wealth", "weight": 0.95, "lang": "en" },
+    { "handle": "morganhousel", "name": "Morgan Housel", "category": "wealth", "weight": 0.95, "lang": "en" },
+    { "handle": "dollarsanddata", "name": "Nick Maggiulli", "category": "personal_finance", "weight": 0.9, "lang": "en" },
+    { "handle": "awealthofcs", "name": "Ben Carlson", "category": "personal_finance", "weight": 0.9, "lang": "en" },
+    { "handle": "benthompson", "name": "Ben Thompson", "category": "finance", "weight": 0.9, "lang": "en" },
+    { "handle": "karpathy", "name": "Andrej Karpathy", "category": "tech", "weight": 1.0, "lang": "en" },
+    { "handle": "vista8", "name": "向阳乔木 (@vista8)", "category": "tech", "weight": 0.9, "lang": "zh" },
+    { "handle": "simonw", "name": "Simon Willison", "category": "tech", "weight": 0.9, "lang": "en" }
+  ],
+  "rss_feeds": [
+    { "id": "naval_blog", "name": "Naval (nav.al)", "url": "https://nav.al/feed", "category": "wealth", "lang": "en", "weight": 1.0, "max_items": 10 },
+    { "id": "farnam_street", "name": "Farnam Street", "url": "https://fs.blog/feed/", "category": "growth", "lang": "en", "weight": 0.95, "max_items": 10 },
+    { "id": "sahil_bloom", "name": "Sahil Bloom", "url": "https://www.sahilbloom.com/newsletter/rss.xml", "category": "growth", "lang": "en", "weight": 0.9, "max_items": 10 },
+    { "id": "sspai", "name": "少数派", "url": "https://sspai.com/feed", "category": "growth", "lang": "zh", "weight": 0.85, "max_items": 12 },
+    { "id": "paul_graham", "name": "Paul Graham Essays", "url": "http://www.aaronsw.com/2002/feeds/pgessays.rss", "category": "wealth", "lang": "en", "weight": 1.0, "max_items": 10 },
+    { "id": "ofdollarsanddata", "name": "Of Dollars And Data", "url": "https://ofdollarsanddata.com/feed/", "category": "personal_finance", "lang": "en", "weight": 0.95, "max_items": 10 },
+    { "id": "awealthofcommonsense", "name": "A Wealth of Common Sense", "url": "https://awealthofcommonsense.com/feed/", "category": "personal_finance", "lang": "en", "weight": 0.92, "max_items": 10 },
+    { "id": "net_interest", "name": "Net Interest", "url": "https://www.netinterest.co/feed", "category": "finance", "lang": "en", "weight": 0.95, "max_items": 10 },
+    { "id": "the_generalist", "name": "The Generalist", "url": "https://www.generalist.com/feed", "category": "finance", "lang": "en", "weight": 0.92, "max_items": 8 },
+    { "id": "one_useful_thing", "name": "Ethan Mollick", "url": "https://www.oneusefulthing.org/feed", "category": "tech", "lang": "en", "weight": 0.95, "max_items": 10 },
+    { "id": "stratechery", "name": "Stratechery", "url": "https://stratechery.com/feed/", "category": "tech", "lang": "en", "weight": 0.95, "max_items": 10 },
+    { "id": "simon_willison", "name": "Simon Willison", "url": "https://simonwillison.net/atom/everything/", "category": "tech", "lang": "en", "weight": 0.88, "max_items": 12 },
+    { "id": "baoyu", "name": "宝玉的分享", "url": "https://baoyu.io/feed.xml", "category": "tech", "lang": "zh", "weight": 0.94, "max_items": 12 },
+    { "id": "ruanyifeng", "name": "阮一峰的网络日志", "url": "https://www.ruanyifeng.com/blog/atom.xml", "category": "tech", "lang": "zh", "weight": 0.9, "max_items": 10 }
+  ],
+  "community_apis": {
+    "hn_enabled": true,
+    "hn_min_points": 200,
+    "hn_max_items": 20,
+    "wscn_enabled": true,
+    "wscn_max_items": 15
+  }
+}
