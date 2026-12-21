@@ -47,7 +47,7 @@ export function TodayPicks({ picks, categories, readSet, favSet, onOpen, onToggl
               <h3>{it.title_zh || it.title}</h3>
               {it.title_zh && <div className="orig-title">{it.title}</div>}
 
-              <p className="pick-summary">{it.takeaways[0] || it.summary}</p>
+              <p className="pick-summary">{it.takeaways_zh?.[0] || it.summary_zh || it.takeaways[0] || it.summary}</p>
 
               <div className="pick-foot tabular">
                 <span className="meta-text">

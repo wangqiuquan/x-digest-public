@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { CategoryMeta, DigestItem } from '../types';
 import { fmtEngagement, kindLabel } from '../types';
 
@@ -27,18 +27,32 @@ export function ReaderDrawer({
   onChangeNote,
   onDeleteCustom,
 }: Props) {
+  const [showOriginal, setShowOriginal] = useState(false);
+
+  useEffect(() => {
+    setShowOriginal(false);
+  }, [item?.id]);
+
   useEffect(() => {
     if (!item) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    const displayTakeaways = (item.takeaways_zh && item.takeaways_zh.length > 0) ? item.takeaways_zh : item.takeaways;
+  const displayExcerpt = item.body_excerpt_zh || item.summary_zh || item.body_excerpt || item.summary;
+  const hasEnglishOriginal = Boolean(item.lang === 'en' && (item.title_zh || item.summary_zh || item.body_excerpt_zh));
+
+  return () => window.removeEventListener('keydown', onKey);
   }, [item, onClose]);
 
   if (!item) return null;
   const cat = categories.find((c) => c.id === item.category);
   const eng = fmtEngagement(item.engagement);
+
+  const displayTakeaways = (item.takeaways_zh && item.takeaways_zh.length > 0) ? item.takeaways_zh : item.takeaways;
+  const displayExcerpt = item.body_excerpt_zh || item.summary_zh || item.body_excerpt || item.summary;
+  const hasEnglishOriginal = Boolean(item.lang === 'en' && (item.title_zh || item.summary_zh || item.body_excerpt_zh));
 
   return (
     <div className="drawer-backdrop" onClick={onClose} role="dialog" aria-modal="true" aria-label="文章精读抽屉">
@@ -57,7 +71,9 @@ export function ReaderDrawer({
         </div>
 
         <h2 className="drawer-title">{item.title_zh || item.title}</h2>
-        {item.title_zh && <p className="orig-title drawer-orig">{item.title}</p>}
+        {(showOriginal || !item.title_zh) && item.title_zh && (
+          <p className="orig-title drawer-orig">{item.title}</p>
+        )}
         <div className="drawer-meta tabular">
           {item.author} · {item.source_name} · 发布于 {item.published_date} · 预计 {item.read_minutes} 分钟{eng ? ` · ${eng}` : ''}
         </div>
@@ -72,6 +88,11 @@ export function ReaderDrawer({
           <button type="button" className={`btn-ghost ${isFav ? 'active-gold' : ''}`} onClick={() => onToggleFav(item.id)}>
             {isFav ? '★ 已收藏' : '☆ 收藏'}
           </button>
+          {hasEnglishOriginal && (
+            <button type="button" className={`btn-ghost ${showOriginal ? 'active-green' : ''}`} onClick={() => setShowOriginal((v) => !v)}>
+              {showOriginal ? '收起英文原文' : '查看英文原文'}
+            </button>
+          )}
           {item.source_kind === 'manual_clip' && onDeleteCustom && (
             <button type="button" className="btn-ghost danger" onClick={() => { onDeleteCustom(item.id); onClose(); }}>
               删除剪藏
@@ -79,11 +100,11 @@ export function ReaderDrawer({
           )}
         </div>
 
-        {item.takeaways.length > 0 && (
+        {displayTakeaways.length > 0 && (
           <div className="takeaway-box">
-            <strong>核心要点提炼</strong>
+            <strong>核心要点提炼{item.takeaways_zh?.length ? '（中文译文）' : ''}</strong>
             <ul>
-              {item.takeaways.map((tk, i) => (
+              {displayTakeaways.map((tk, i) => (
                 <li key={i}>{tk}</li>
               ))}
             </ul>
@@ -91,9 +112,17 @@ export function ReaderDrawer({
         )}
 
         <div className="excerpt-box">
-          <strong>正文摘录</strong>
-          <p>{item.body_excerpt || item.summary}</p>
+          <strong>正文摘录{item.body_excerpt_zh || item.summary_zh ? '（中文译文）' : ''}</strong>
+          <p>{displayExcerpt}</p>
         </div>
+
+        {showOriginal && hasEnglishOriginal && (
+          <div className="excerpt-box" style={{ background: '#f8fafc', borderStyle: 'dashed' }}>
+            <strong>英文原文对照</strong>
+            <p style={{ fontWeight: 600, marginBottom: 6 }}>{item.title}</p>
+            <p>{item.body_excerpt || item.summary}</p>
+          </div>
+        )}
 
         <div className="note-box">
           <label htmlFor="reader-note">

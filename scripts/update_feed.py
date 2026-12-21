@@ -21,13 +21,15 @@ import math
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, quote, urlencode, urlparse, urlunparse
 
 import httpx
 
@@ -671,6 +673,142 @@ def _optional_llm_enrich(client: httpx.Client, new_items: list[dict[str, Any]]) 
     return enriched
 
 
+_GTRANS_URL = "https://translate.googleapis.com/translate_a/single"
+_TRANS_SEP = "\n|||9911|||\n"
+_TRANS_SEP_RE = re.compile(r"\s*\|\|\|\s*9911\s*\|\|\|\s*")
+
+
+def _needs_zh_translation(text: str) -> bool:
+    s = (text or "").strip()
+    if len(s) < 3:
+        return False
+    return detect_lang(s) == "en"
+
+
+def translate_text_zh(client: httpx.Client, text: str, max_chunk: int = 1200) -> str:
+    """Zero-key Chinese translation via Google Translate gtx endpoint. Gracefully returns '' on failure."""
+    raw = (text or "").strip()
+    if not raw:
+        return ""
+    chunks: list[str] = []
+    cur = raw
+    while len(cur) > max_chunk:
+        split_at = max(cur.rfind("\n", 0, max_chunk), cur.rfind(". ", 0, max_chunk), cur.rfind(" ", 0, max_chunk))
+        if split_at < max_chunk // 3:
+            split_at = max_chunk
+        chunks.append(cur[:split_at].strip())
+        cur = cur[split_at:].strip()
+    if cur:
+        chunks.append(cur)
+
+    translated_parts: list[str] = []
+    for ch in chunks:
+        if not ch:
+            continue
+        url = f"{_GTRANS_URL}?client=gtx&sl=auto&tl=zh-CN&dt=t&q={quote(ch)}"
+        ok = False
+        for attempt in range(2):
+            try:
+                r = client.get(url, timeout=12.0)
+                if r.status_code == 200:
+                    data = r.json()
+                    if isinstance(data, list) and data and isinstance(data[0], list):
+                        seg = "".join(str(part[0]) for part in data[0] if part and part[0])
+                        if seg.strip():
+                            translated_parts.append(seg.strip())
+                            ok = True
+                            break
+                elif r.status_code == 429:
+                    time.sleep(0.8 * (attempt + 1))
+            except Exception:  # noqa: BLE001
+                time.sleep(0.3)
+        if not ok:
+            return ""
+    return "\n".join(translated_parts).strip()
+
+
+def _translate_one_item(it: dict[str, Any], client: httpx.Client) -> bool:
+    title = str(it.get("title") or "").strip()
+    summary = str(it.get("summary") or "").strip()
+    takeaways = [str(x).strip() for x in (it.get("takeaways") or [])[:3] if str(x).strip()]
+    excerpt = str(it.get("body_excerpt") or "").strip()[:950]
+
+    parts = [title, summary, *takeaways]
+    packed = _TRANS_SEP.join(parts)
+    out_packed = translate_text_zh(client, packed)
+    if out_packed:
+        segs = [s.strip() for s in _TRANS_SEP_RE.split(out_packed)]
+        if segs and segs[0] and not it.get("title_zh"):
+            it["title_zh"] = segs[0][:160]
+        if len(segs) >= 2 and segs[1] and not it.get("summary_zh"):
+            it["summary_zh"] = segs[1][:600]
+        if len(segs) > 2 and takeaways:
+            tk_zh = [x[:200] for x in segs[2 : 2 + len(takeaways)] if x]
+            if tk_zh:
+                it["takeaways_zh"] = tk_zh
+
+    if it.get("summary_zh") and not it.get("body_excerpt_zh"):
+        it["body_excerpt_zh"] = it["summary_zh"]
+        if len(excerpt) > len(summary) + 180:
+            extra_tail = excerpt[len(summary) : len(summary) + 600].strip()
+            if extra_tail:
+                tail_zh = translate_text_zh(client, extra_tail)
+                if tail_zh:
+                    it["body_excerpt_zh"] = f"{it['summary_zh']}\n{tail_zh}"[:1800]
+
+    return bool(it.get("title_zh") or it.get("summary_zh"))
+
+
+def translate_english_items(
+    client: httpx.Client,
+    items: list[dict[str, Any]],
+    *,
+    max_per_run: int = 200,
+    max_workers: int = 6,
+    time_budget_seconds: float = 180.0,
+) -> int:
+    """Concurrently translate English items lacking cached Chinese fields with a hard time budget."""
+    targets = [
+        it for it in items
+        if (it.get("lang") == "en" or _needs_zh_translation(it.get("title", "")))
+        and not (it.get("title_zh") and it.get("summary_zh"))
+    ][:max_per_run]
+    if not targets:
+        return 0
+
+    t_start = time.monotonic()
+    translated = 0
+    if max_workers <= 1 or len(targets) <= 2:
+        for it in targets:
+            if time.monotonic() - t_start > time_budget_seconds:
+                break
+            if _translate_one_item(it, client):
+                translated += 1
+        return translated
+
+    # Use a shared thread-safe client pool per worker
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        futs = []
+        for it in targets:
+            futs.append(pool.submit(_translate_one_item, it, client))
+        done_cnt = 0
+        for fut in as_completed(futs):
+            done_cnt += 1
+            try:
+                if fut.result():
+                    translated += 1
+            except Exception:  # noqa: BLE001
+                pass
+            if done_cnt % 25 == 0:
+                print(f"[TRANSLATE] {done_cnt}/{len(targets)} done ({translated} ok, {time.monotonic() - t_start:.1f}s)", flush=True)
+            if time.monotonic() - t_start > time_budget_seconds:
+                print(f"[TRANSLATE] Time budget reached ({time_budget_seconds:.0f}s); remaining items will finish next run.", flush=True)
+                for rem in futs:
+                    rem.cancel()
+                break
+    return translated
+
+
 def normalize_and_merge(
     raw_records: list[dict[str, Any]],
     existing_items: list[dict[str, Any]],
@@ -695,7 +833,7 @@ def normalize_and_merge(
         fid = item_fingerprint(url, title)
         tkey = re.sub(r"[^a-z0-9\u4e00-\u9fff]+", "", title.lower())[:60]
         if fid in by_id:
-            # Update engagement metrics if freshly enriched
+            # Update engagement metrics if freshly enriched while preserving cached Chinese translations
             new_eng = rec.get("engagement") or {}
             if any(new_eng.values()):
                 by_id[fid]["engagement"] = new_eng
@@ -857,6 +995,9 @@ def build_digest() -> dict[str, Any]:
         new_today_items = [it for it in items if it.get("ingested_date") == today_str]
         llm_enriched = _optional_llm_enrich(client, new_today_items)
 
+        # 6. Free automatic Chinese translation for any English item lacking cached translations
+        translated_count = translate_english_items(client, items, max_per_run=200)
+
     # Stats
     by_cat = Counter(it["category"] for it in items)
     by_kind = Counter(it["source_kind"] for it in items)
@@ -874,8 +1015,9 @@ def build_digest() -> dict[str, Any]:
             "latest_date": max((it["published_date"] for it in items), default=today_str),
             "x_engine": x_engine,
             "llm_enriched": llm_enriched,
+            "translated_count": translated_count,
             "new_this_run": new_count,
-            "version": "x-digest-v1",
+            "version": "x-digest-v2",
         },
         "categories": cfg["categories"],
         "stats": {

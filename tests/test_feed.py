@@ -21,6 +21,7 @@ from update_feed import (
     compute_quality_score,
     normalize_and_merge,
     parse_fxtwitter_tweet,
+    translate_english_items,
     write_snapshot_atomic,
 )
 
@@ -110,3 +111,51 @@ def test_normalize_dedup_and_fail_closed_guard(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="shrink"):
         write_snapshot_atomic({"items": [{"id": "1"}]}, target)
     assert len(json.loads(target.read_text(encoding="utf-8"))["items"]) == 20
+
+
+def test_translation_preserves_cache_and_parses_delimiter(monkeypatch: pytest.MonkeyPatch) -> None:
+    import update_feed
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    existing = [
+        {
+            "id": "cached1",
+            "title": "Old English",
+            "title_zh": "已缓存中文标题",
+            "summary": "Summary EN",
+            "summary_zh": "已缓存中文摘要",
+            "lang": "en",
+            "published_at": now.isoformat(),
+            "quality_score": 80,
+            "url": "https://example.com/1",
+        }
+    ]
+    merged, new_cnt = normalize_and_merge([], existing, now=now)
+    assert new_cnt == 0
+    assert merged[0]["title_zh"] == "已缓存中文标题"
+    assert merged[0]["summary_zh"] == "已缓存中文摘要"
+
+    def fake_translate(_client: object, text: str, max_chunk: int = 1200) -> str:
+        if "|||9911|||" in text:
+            return "AI改变未来\n|||9911|||\n人工智能正在重塑工作方式。\n|||9911|||\n要点一\n|||9911|||\n要点二"
+        return "补充中文细节"
+
+    monkeypatch.setattr(update_feed, "translate_text_zh", fake_translate)
+    items = [
+        {
+            "id": "new1",
+            "title": "AI changes the future",
+            "summary": "AI is reshaping work.",
+            "body_excerpt": "AI is reshaping work. " + ("Extra details here. " * 12),
+            "takeaways": ["Point 1", "Point 2"],
+            "lang": "en",
+        },
+        *existing,
+    ]
+    cnt = translate_english_items(object(), items, max_per_run=10, max_workers=1)  # type: ignore[arg-type]
+    assert cnt == 1
+    assert items[0]["title_zh"] == "AI改变未来"
+    assert items[0]["summary_zh"] == "人工智能正在重塑工作方式。"
+    assert items[0]["takeaways_zh"] == ["要点一", "要点二"]
+    assert "补充中文细节" in items[0]["body_excerpt_zh"]
+    assert items[1]["title_zh"] == "已缓存中文标题"

@@ -29,6 +29,7 @@ export function ArticleFeed({
   const [lang, setLang] = useState<'all' | 'zh' | 'en'>('all');
   const [status, setStatus] = useState<'all' | 'unread' | 'fav' | 'noted'>(defaultStatus);
   const [sortBy, setSortBy] = useState<'score' | 'latest' | 'engagement'>('score');
+  const [bilingual, setBilingual] = useState(false);
   const [query, setQuery] = useState('');
 
   const readSet = useMemo(() => new Set(state.readIds), [state.readIds]);
@@ -45,7 +46,7 @@ export function ArticleFeed({
       if (status === 'fav' && !favSet.has(it.id)) return false;
       if (status === 'noted' && !(state.notesById[it.id] || '').trim()) return false;
       if (q) {
-        const hay = `${it.title} ${it.title_zh || ''} ${it.summary} ${it.author} ${it.source_name} ${it.tags.join(' ')} ${state.notesById[it.id] || ''}`.toLowerCase();
+        const hay = `${it.title} ${it.title_zh || ''} ${it.summary} ${it.summary_zh || ''} ${(it.takeaways_zh || []).join(' ')} ${it.author} ${it.source_name} ${it.tags.join(' ')} ${state.notesById[it.id] || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -112,6 +113,13 @@ export function ArticleFeed({
             <option value="latest">最新发布优先</option>
             <option value="engagement">互动热度优先</option>
           </select>
+          <button
+            type="button"
+            className={`mini-btn ${bilingual ? 'done' : ''}`}
+            onClick={() => setBilingual((v) => !v)}
+          >
+            {bilingual ? '中英双语' : '中文优先'}
+          </button>
         </div>
         <div className="filter-meta tabular">共筛选出 <strong>{filtered.length}</strong> 条内容</div>
       </div>
@@ -140,7 +148,13 @@ export function ArticleFeed({
                 </div>
 
                 <h3>{it.title_zh || it.title}</h3>
-                <p className="feed-summary">{it.summary}</p>
+                {bilingual && it.title_zh && it.title_zh !== it.title && (
+                  <div className="orig-title">{it.title}</div>
+                )}
+                <p className="feed-summary">{it.summary_zh || it.summary}</p>
+                {bilingual && it.summary_zh && it.summary_zh !== it.summary && (
+                  <p className="orig-title" style={{ marginTop: 4 }}>{it.summary.slice(0, 180)}{it.summary.length > 180 ? '…' : ''}</p>
+                )}
 
                 <div className="tag-row">
                   {it.tags.slice(0, 3).map((t) => (

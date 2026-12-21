@@ -12,7 +12,9 @@ export interface DigestItem {
   title: string;
   title_zh?: string;
   summary: string;
+  summary_zh?: string;
   body_excerpt: string;
+  body_excerpt_zh?: string;
   url: string;
   author: string;
   source_name: string;
@@ -33,6 +35,7 @@ export interface DigestItem {
     points?: number;
   };
   takeaways: string[];
+  takeaways_zh?: string[];
 }
 
 export interface SourceHealthItem {
@@ -51,6 +54,7 @@ export interface DigestSnapshot {
     latest_date: string;
     x_engine: string;
     llm_enriched: number;
+    translated_count?: number;
     new_this_run: number;
     version: string;
   };
