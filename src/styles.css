@@ -157,13 +157,15 @@ html, body {
 }
 .pick-card.lead { grid-column: span 2; background: linear-gradient(180deg, #ffffff 0%, #f8faff 100%); border-color: #c7d2fe; }
 .pick-card.is-read, .feed-card.is-read { opacity: 0.72; }
-.pick-card h3, .feed-card h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; }
+.pick-card h3, .feed-card h3 { margin: 0; font-size: 15.5px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; word-break: break-word; }
 .pick-card.lead h3 { font-size: 19px; }
-.orig-title { font-size: 12px; color: var(--muted); margin-top: -4px; }
+.orig-title { font-size: 12px; color: var(--muted); margin-top: -4px; overflow-wrap: anywhere; word-break: break-word; }
 .pick-summary, .feed-summary {
   margin: 0; font-size: 13px; color: var(--ink-2);
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; word-break: break-word;
 }
+.pick-card, .feed-card { min-width: 0; max-width: 100%; overflow: hidden; }
 
 .pick-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
@@ -247,7 +249,7 @@ html, body {
 }
 .takeaway-box ul { margin: 6px 0 0; padding-left: 18px; }
 .takeaway-box li { margin-bottom: 4px; }
-.excerpt-box p { margin: 6px 0 0; white-space: pre-wrap; color: var(--ink-2); }
+.excerpt-box p { margin: 6px 0 0; white-space: pre-wrap; color: var(--ink-2); overflow-wrap: anywhere; word-break: break-word; }
 .note-box { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 
 .modal-form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
@@ -285,8 +287,9 @@ html, body {
   .feed-grid,
   .filter-controls,
   .modal-row-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
+  .meta-text { min-width: 0; overflow-wrap: anywhere; }
   .pick-card.lead { grid-column: auto; }
   .url-row { flex-direction: column; }
   .drawer-panel { padding: 16px; }
